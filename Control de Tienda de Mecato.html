@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mi Tienda de Mecato - Control de Stock y Ganancias</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Animaciones suaves */
+        .fade-in {
+            animation: fadeIn 0.2s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Ocultar flechas en inputs numéricos */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+    </style>
+</head>
+<body class="text-slate-800 pb-24 md:pb-8">
+
+    <!-- Notificación Toast Flotante -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Barra Superior -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-emerald-600 text-white p-2 rounded-xl shadow-sm">
+                    <i data-lucide="store" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg leading-tight text-slate-900">Mi Mecato</h1>
+                    <p class="text-xs text-slate-500 font-medium">Control de Inventario y Caja</p>
+                </div>
+            </div>
+
+            <!-- Botón Acción Rápida en Header (Desktop) -->
+            <div class="flex items-center gap-2">
+                <button onclick="openModal('modal-sale')" class="bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-semibold px-3.5 py-2 rounded-xl text-sm flex items-center gap-1.5 shadow-sm transition">
+                    <i data-lucide="shopping-bag" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Registrar Venta</span>
+                    <span class="sm:hidden">Vender</span>
+                </button>
+                <button onclick="openModal('modal-product')" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white font-semibold px-3.5 py-2 rounded-xl text-sm flex items-center gap-1.5 shadow-sm transition">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Nuevo Mecato</span>
+                    <span class="sm:hidden">Agregar</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="max-w-5xl mx-auto px-4 pt-5 space-y-6">
+
+        <!-- Banner de Datos de Ejemplo (si están activos) -->
+        <div id="demo-banner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-amber-800 text-sm">
+                <i data-lucide="sparkles" class="w-5 h-5 text-amber-500 shrink-0"></i>
+                <span>Estás viendo <strong>datos de ejemplo</strong> para probar la app. Cuando quieras empezar de cero, limpia los datos.</span>
+            </div>
+            <button onclick="openConfirmModal('clearAll')" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shrink-0 transition">
+                Limpiar Todo y Empezar
+            </button>
+        </div>
+
+        <!-- 1. PANEL PRINCIPAL: Resumen Financiero -->
+        <section aria-label="Resumen Financiero" class="space-y-3">
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <!-- Tarjeta: Ganancia Neta -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Ganancia Neta</span>
+                        <div class="p-1.5 bg-emerald-100 text-emerald-700 rounded-lg">
+                            <i data-lucide="trending-up" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <p id="stat-profit" class="text-xl sm:text-2xl font-extrabold text-emerald-600">$0</p>
+                    <p class="text-[11px] text-slate-400 mt-1">Libre de costo vendido</p>
+                </div>
+
+                <!-- Tarjeta: Ventas Totales -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Ventas Totales</span>
+                        <div class="p-1.5 bg-sky-100 text-sky-700 rounded-lg">
+                            <i data-lucide="banknote" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <p id="stat-sales" class="text-xl sm:text-2xl font-extrabold text-slate-900">$0</p>
+                    <p id="stat-fiados" class="text-[11px] text-amber-600 font-medium mt-1">Por cobrar (fiado): $0</p>
+                </div>
+
+                <!-- Tarjeta: Inversión Histórica -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Inversión Total</span>
+                        <div class="p-1.5 bg-indigo-100 text-indigo-700 rounded-lg">
+                            <i data-lucide="wallet" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <p id="stat-investment" class="text-xl sm:text-2xl font-extrabold text-indigo-600">$0</p>
+                    <p class="text-[11px] text-slate-400 mt-1">Total comprado en mecato</p>
+                </div>
+
+                <!-- Tarjeta: Valor en Vitrina (Stock Actual) -->
+                <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Stock Actual</span>
+                        <div class="p-1.5 bg-amber-100 text-amber-700 rounded-lg">
+                            <i data-lucide="package" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <p id="stat-stock-value" class="text-xl sm:text-2xl font-extrabold text-slate-900">$0</p>
+                    <p id="stat-stock-units" class="text-[11px] text-slate-400 mt-1">0 unidades disponibles</p>
+                </div>
+            </div>
+
+            <!-- Barra Visual de Rendimiento -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                        <i data-lucide="bar-chart-2" class="w-4 h-4 text-slate-400"></i>
+                        Balance Financiero (Recuperación de Inversión)
+                    </h2>
+                    <span id="recovery-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+                        0% recuperado
+                    </span>
+                </div>
+                
+                <!-- Barra de progreso segmentada -->
+                <div class="w-full h-4 bg-slate-100 rounded-full overflow-hidden flex p-0.5 border border-slate-200/60">
+                    <div id="bar-cost-recovered" class="bg-indigo-500 h-full rounded-l-full transition-all duration-500" style="width: 0%" title="Costo Recuperado"></div>
+                    <div id="bar-profit" class="bg-emerald-500 h-full rounded-r-full transition-all duration-500" style="width: 0%" title="Ganancia Neta"></div>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-4 mt-2.5 text-xs text-slate-500">
+                    <div class="flex items-center gap-4">
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 inline-block"></span>
+                            Costo recuperado: <strong id="legend-cost" class="text-slate-700">$0</strong>
+                        </span>
+                        <span class="flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+                            Ganancia libre: <strong id="legend-profit" class="text-emerald-700">$0</strong>
+                        </span>
+                    </div>
+                    <span>Meta inversión: <strong id="legend-goal" class="text-slate-700">$0</strong></span>
+                </div>
+            </div>
+        </section>
+
+        <!-- NAVEGACIÓN POR PESTAÑAS -->
+        <div class="flex border-b border-slate-200 gap-2 overflow-x-auto">
+            <button onclick="switchTab('inventory')" id="tab-inventory" class="tab-btn active px-4 py-2.5 text-sm font-bold border-b-2 border-emerald-600 text-emerald-700 flex items-center gap-2 whitespace-nowrap">
+                <i data-lucide="grid" class="w-4 h-4"></i>
+                Inventario y Venta Rápida
+            </button>
+            <button onclick="switchTab('history')" id="tab-history" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 flex items-center gap-2 whitespace-nowrap">
+                <i data-lucide="history" class="w-4 h-4"></i>
+                Historial de Movimientos
+                <span id="history-count" class="bg-slate-200 text-slate-700 text-xs px-2 py-0.5 rounded-full">0</span>
+            </button>
+            <button onclick="switchTab('backup')" id="tab-backup" class="tab-btn px-4 py-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 flex items-center gap-2 whitespace-nowrap">
+                <i data-lucide="database" class="w-4 h-4"></i>
+                Respaldo y Excel
+            </button>
+        </div>
+
+        <!-- VISTA 1: INVENTARIO Y VENTA RÁPIDA -->
+        <section id="view-inventory" class="space-y-4 fade-in">
+            <!-- Buscador y Filtros -->
+            <div class="flex flex-col sm:flex-row gap-3">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" oninput="renderInventory()" placeholder="Buscar papas, gaseosa, dulce..." class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="flex gap-1.5 overflow-x-auto pb-1 sm:pb-0" id="category-filters">
+                    <button onclick="setCategoryFilter('Todos')" data-cat="Todos" class="cat-pill bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition">Todos</button>
+                    <button onclick="setCategoryFilter('Salado')" data-cat="Salado" class="cat-pill bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition">🥨 Salado</button>
+                    <button onclick="setCategoryFilter('Dulce')" data-cat="Dulce" class="cat-pill bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition">🍬 Dulce</button>
+                    <button onclick="setCategoryFilter('Bebida')" data-cat="Bebida" class="cat-pill bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition">🥤 Bebida</button>
+                    <button onclick="setCategoryFilter('Otro')" data-cat="Otro" class="cat-pill bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition">📦 Otro</button>
+                </div>
+            </div>
+
+            <!-- Grid de Productos -->
+            <div id="inventory-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                <!-- Se llena dinámicamente con JS -->
+            </div>
+
+            <!-- Estado Vacío -->
+            <div id="empty-inventory" class="hidden bg-white border border-dashed border-slate-300 rounded-2xl p-10 text-center">
+                <div class="w-12 h-12 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <i data-lucide="package-open" class="w-6 h-6"></i>
+                </div>
+                <h3 class="font-bold text-slate-800 mb-1">No hay mecato registrado</h3>
+                <p class="text-sm text-slate-500 mb-4">Agrega tu primer producto para empezar a controlar tus ventas y ganancias.</p>
+                <button onclick="openModal('modal-product')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm inline-flex items-center gap-2">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Agregar Primer Producto
+                </button>
+            </div>
+        </section>
+
+        <!-- VISTA 2: HISTORIAL DE MOVIMIENTOS -->
+        <section id="view-history" class="hidden space-y-4 fade-in">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="font-bold text-slate-800">Registro Cronológico</h3>
+                        <p class="text-xs text-slate-500">Ventas, fiados y compras de mercancía</p>
+                    </div>
+                    <div class="flex gap-1.5">
+                        <button onclick="setHistoryFilter('all')" id="hfilter-all" class="hfilter-btn bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg">Todos</button>
+                        <button onclick="setHistoryFilter('sale')" id="hfilter-sale" class="hfilter-btn bg-slate-100 text-slate-600 text-xs font-semibold px-3 py-1.5 rounded-lg">Ventas</button>
+                        <button onclick="setHistoryFilter('fiado')" id="hfilter-fiado" class="hfilter-btn bg-slate-100 text-slate-600 text-xs font-semibold px-3 py-1.5 rounded-lg">Fiados</button>
+                        <button onclick="setHistoryFilter('restock')" id="hfilter-restock" class="hfilter-btn bg-slate-100 text-slate-600 text-xs font-semibold px-3 py-1.5 rounded-lg">Compras</button>
+                    </div>
+                </div>
+
+                <div id="history-list" class="divide-y divide-slate-100 max-h-[600px] overflow-y-auto">
+                    <!-- Movimientos dinámicos -->
+                </div>
+
+                <div id="empty-history" class="hidden p-10 text-center text-slate-500 text-sm">
+                    Aún no hay movimientos registrados.
+                </div>
+            </div>
+        </section>
+
+        <!-- VISTA 3: RESPALDO Y EXPORTACIÓN -->
+        <section id="view-backup" class="hidden space-y-4 fade-in">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- Exportar a Excel (CSV) -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                    <div class="w-10 h-10 bg-emerald-100 text-emerald-700 rounded-xl flex items-center justify-center">
+                        <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-bold text-slate-900">Exportar Reporte para Excel (CSV)</h3>
+                    <p class="text-sm text-slate-500">Descarga una tabla con todo tu historial de ventas, compras y ganancias listo para abrir en Excel o Google Sheets.</p>
+                    <button onclick="exportCSV()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-4 rounded-xl text-sm flex items-center justify-center gap-2 transition">
+                        <i data-lucide="download" class="w-4 h-4"></i> Descargar Excel (.csv)
+                    </button>
+                </div>
+
+                <!-- Copia de Seguridad JSON -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                    <div class="w-10 h-10 bg-indigo-100 text-indigo-700 rounded-xl flex items-center justify-center">
+                        <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="font-bold text-slate-900">Copia de Seguridad Completa</h3>
+                    <p class="text-sm text-slate-500">Guarda un archivo de respaldo de tu inventario y cuentas para pasarlo a otro celular o restaurarlo si borras el navegador.</p>
+                    <div class="flex gap-2">
+                        <button onclick="exportJSON()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-3 rounded-xl text-sm flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="download" class="w-4 h-4"></i> Guardar
+                        </button>
+                        <label class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 px-3 rounded-xl text-sm flex items-center justify-center gap-1.5 cursor-pointer transition">
+                            <i data-lucide="upload" class="w-4 h-4"></i> Restaurar
+                            <input type="file" id="import-json-input" accept=".json" onchange="importJSON(event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Zona de Reinicio -->
+            <div class="bg-white p-5 rounded-2xl border border-rose-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div>
+                    <h4 class="font-bold text-rose-700">Reiniciar Datos de la Tienda</h4>
+                    <p class="text-xs text-slate-500">Borra todos los productos y movimientos para empezar desde cero, o carga datos de ejemplo.</p>
+                </div>
+                <div class="flex gap-2 shrink-0">
+                    <button onclick="loadDemoData()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold px-3.5 py-2.5 rounded-xl transition">
+                        Cargar Ejemplo
+                    </button>
+                    <button onclick="openConfirmModal('clearAll')" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3.5 py-2.5 rounded-xl transition">
+                        Borrar Todo
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Barra Inferior Fija para Móvil (Acceso rápido en mostrador) -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-4 py-2.5 flex items-center justify-around z-30 shadow-lg">
+        <button onclick="openModal('modal-sale')" class="flex-1 mr-2 bg-emerald-600 active:bg-emerald-700 text-white font-bold py-3 rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="shopping-bag" class="w-4 h-4"></i> Registrar Venta
+        </button>
+        <button onclick="openModal('modal-product')" class="flex-1 ml-2 bg-indigo-600 active:bg-indigo-700 text-white font-bold py-3 rounded-xl text-sm flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> Nuevo Mecato
+        </button>
+    </nav>
+
+    <!-- ========================================== -->
+    <!-- MODAL 1: AGREGAR / EDITAR PRODUCTO         -->
+    <!-- ========================================== -->
+    <div id="modal-product" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 id="modal-product-title" class="font-extrabold text-lg text-slate-900">Agregar Nuevo Mecato</h3>
+                <button onclick="closeModal('modal-product')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="form-product" onsubmit="handleSaveProduct(event)" class="space-y-3.5">
+                <input type="hidden" id="prod-id">
+                
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Nombre del Producto *</label>
+                    <input type="text" id="prod-name" required placeholder="Ej: Papas Margarita Pollo" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Categoría</label>
+                        <select id="prod-category" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                            <option value="Salado">🥨 Salado</option>
+                            <option value="Dulce">🍬 Dulce</option>
+                            <option value="Bebida">🥤 Bebida</option>
+                            <option value="Otro">📦 Otro</option>
+                        </select>
+                    </div>
+                    <div id="prod-stock-wrapper">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Cantidad Inicial *</label>
+                        <input type="number" id="prod-stock" min="0" required placeholder="Ej: 12" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Costo Compra (c/u) *</label>
+                        <div class="relative">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
+                            <input type="number" id="prod-cost" min="1" required oninput="updateMarginPreview()" placeholder="1500" class="w-full pl-7 pr-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Precio Venta (c/u) *</label>
+                        <div class="relative">
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">$</span>
+                            <input type="number" id="prod-price" min="1" required oninput="updateMarginPreview()" placeholder="2500" class="w-full pl-7 pr-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Vista previa de ganancia -->
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
+                    <span class="text-slate-500">Ganancia por unidad:</span>
+                    <span id="margin-preview" class="font-bold text-emerald-600">$0 (0%)</span>
+                </div>
+
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-product')" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm">Cancelar</button>
+                    <button type="submit" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm shadow-sm">Guardar Producto</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 2: REABASTECER / SUMAR STOCK         -->
+    <!-- ========================================== -->
+    <div id="modal-restock" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl fade-in">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-extrabold text-lg text-slate-900">Reabastecer Stock</h3>
+                <button onclick="closeModal('modal-restock')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p id="restock-prod-name" class="text-sm font-semibold text-indigo-600 mb-4 bg-indigo-50 px-3 py-2 rounded-xl"></p>
+
+            <form onsubmit="handleRestock(event)" class="space-y-3.5">
+                <input type="hidden" id="restock-prod-id">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Unidades que llegan *</label>
+                        <input type="number" id="restock-qty" min="1" required placeholder="Ej: 10" oninput="updateRestockTotal()" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Costo Unitario ($) *</label>
+                        <input type="number" id="restock-cost" min="1" required oninput="updateRestockTotal()" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Precio Venta al Público ($)</label>
+                    <input type="number" id="restock-price" min="1" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                </div>
+
+                <div class="bg-indigo-50 p-3 rounded-xl border border-indigo-100 flex items-center justify-between text-xs">
+                    <span class="text-indigo-800 font-medium">Nueva inversión a sumar:</span>
+                    <span id="restock-total-preview" class="font-extrabold text-indigo-700 text-sm">$0</span>
+                </div>
+
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-restock')" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm">Cancelar</button>
+                    <button type="submit" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm shadow-sm">Sumar al Stock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 3: REGISTRAR VENTA                   -->
+    <!-- ========================================== -->
+    <div id="modal-sale" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-extrabold text-lg text-slate-900">Registrar Venta</h3>
+                <button onclick="closeModal('modal-sale')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form onsubmit="handleSaleSubmit(event)" class="space-y-3.5">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Seleccionar Mecato *</label>
+                    <select id="sale-prod-select" required onchange="updateSalePreview()" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <!-- Opciones dinámicas -->
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Cantidad *</label>
+                        <input type="number" id="sale-qty" min="1" value="1" required oninput="updateSalePreview()" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Estado de Pago</label>
+                        <select id="sale-status" onchange="toggleFiadoName()" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <option value="paid">✅ Pagado</option>
+                            <option value="fiado">⏳ Fiado (Debe)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Campo opcional para nombre de quien fía -->
+                <div id="fiado-name-wrapper" class="hidden">
+                    <label class="block text-xs font-bold text-amber-700 mb-1">¿A quién se le fía? (Opcional)</label>
+                    <input type="text" id="sale-customer" placeholder="Ej: Don Carlos / Vecino" class="w-full px-3.5 py-2 border border-amber-300 bg-amber-50/50 rounded-xl text-sm focus:ring-2 focus:ring-amber-500 focus:outline-none">
+                </div>
+
+                <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-100 space-y-1">
+                    <div class="flex justify-between text-xs text-slate-600">
+                        <span>Total a cobrar:</span>
+                        <span id="sale-total-preview" class="font-extrabold text-base text-slate-900">$0</span>
+                    </div>
+                    <div class="flex justify-between text-xs text-emerald-700">
+                        <span>Ganancia de esta venta:</span>
+                        <span id="sale-profit-preview" class="font-bold">+$0</span>
+                    </div>
+                </div>
+
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeModal('modal-sale')" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm">Cancelar</button>
+                    <button type="submit" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm shadow-sm">Confirmar Venta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL 4: CONFIRMACIÓN PERSONALIZADA        -->
+    <!-- ========================================== -->
+    <div id="modal-confirm" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl fade-in text-center">
+            <div class="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-3">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 id="confirm-title" class="font-extrabold text-lg text-slate-900 mb-1">¿Estás seguro?</h3>
+            <p id="confirm-desc" class="text-sm text-slate-500 mb-5">Esta acción no se puede deshacer.</p>
+            <div class="flex gap-2">
+                <button onclick="closeModal('modal-confirm')" class="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-sm">Cancelar</button>
+                <button id="confirm-action-btn" class="flex-1 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-sm">Sí, confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // ESTADO GLOBAL Y CONFIGURACIÓN
+        // ==========================================
+        const STORAGE_KEY = 'mecato_store_data_v1';
+
+        let appState = {
+            products: [],
+            transactions: [], // { id, type: 'sale' | 'restock', productId, productName, qty, unitCost, unitPrice, totalAmount, profit, status: 'paid'|'fiado', customer, date }
+            isDemo: false
+        };
+
+        let currentCategoryFilter = 'Todos';
+        let currentHistoryFilter = 'all';
+
+        // Formateador de Pesos Colombianos ($ COP sin decimales)
+        const copFormatter = new Intl.NumberFormat('es-CO', {
+            style: 'currency',
+            currency: 'COP',
+            minimumFractionDigits: 0,
+            maximumFractionDigits: 0
+        });
+
+        function formatCOP(amount) {
+            return copFormatter.format(Math.round(amount || 0));
+        }
+
+        // ==========================================
+        // INICIALIZACIÓN Y PERSISTENCIA
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            renderAll();
+            lucide.createIcons();
+        });
+
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    appState = JSON.parse(saved);
+                } else {
+                    loadDemoData(false);
+                }
+            } catch (e) {
+                console.error("Error cargando datos:", e);
+                loadDemoData(false);
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                showToast("Error al guardar en el navegador", "error");
+            }
+        }
+
+        function loadDemoData(notify = true) {
+            const now = Date.now();
+            appState = {
+                isDemo: true,
+                products: [
+                    { id: 'p1', name: 'Papas Margarita Pollo', category: 'Salado', stock: 8, cost: 1600, price: 2500 },
+                    { id: 'p2', name: 'Choclitos Limón', category: 'Salado', stock: 2, cost: 1300, price: 2000 },
+                    { id: 'p3', name: 'Gaseosa Postobón 400ml', category: 'Bebida', stock: 10, cost: 2100, price: 3000 },
+                    { id: 'p4', name: 'Chocoramo Tradicional', category: 'Dulce', stock: 3, cost: 1900, price: 2800 },
+                    { id: 'p5', name: 'Bom Bom Bum Surtido', category: 'Dulce', stock: 20, cost: 350, price: 600 },
+                    { id: 'p6', name: 'DeTodito Mix', category: 'Salado', stock: 0, cost: 2400, price: 3500 }
+                ],
+                transactions: [
+                    {
+                        id: 't1', type: 'restock', productId: 'p1', productName: 'Papas Margarita Pollo',
+                        qty: 12, unitCost: 1600, unitPrice: 2500, totalAmount: 19200, profit: 0,
+                        status: 'paid', customer: '', date: new Date(now - 86400000 * 2).toISOString()
+                    },
+                    {
+                        id: 't2', type: 'restock', productId: 'p3', productName: 'Gaseosa Postobón 400ml',
+                        qty: 12, unitCost: 2100, unitPrice: 3000, totalAmount: 25200, profit: 0,
+                        status: 'paid', customer: '', date: new Date(now - 86400000 * 2).toISOString()
+                    },
+                    {
+                        id: 't3', type: 'restock', productId: 'p4', productName: 'Chocoramo Tradicional',
+                        qty: 6, unitCost: 1900, unitPrice: 2800, totalAmount: 11400, profit: 0,
+                        status: 'paid', customer: '', date: new Date(now - 86400000).toISOString()
+                    },
+                    {
+                        id: 't4', type: 'sale', productId: 'p1', productName: 'Papas Margarita Pollo',
+                        qty: 4, unitCost: 1600, unitPrice: 2500, totalAmount: 10000, profit: 3600,
+                        status: 'paid', customer: '', date: new Date(now - 3600000 * 5).toISOString()
+                    },
+                    {
+                        id: 't5', type: 'sale', productId: 'p3', productName: 'Gaseosa Postobón 400ml',
+                        qty: 2, unitCost: 2100, unitPrice: 3000, totalAmount: 6000, profit: 1800,
+                        status: 'paid', customer: '', date: new Date(now - 3600000 * 2).toISOString()
+                    },
+                    {
+                        id: 't6', type: 'sale', productId: 'p4', productName: 'Chocoramo Tradicional',
+                        qty: 3, unitCost: 1900, unitPrice: 2800, totalAmount: 8400, profit: 2700,
+                        status: 'fiado', customer: 'Vecina Marta', date: new Date(now - 1800000).toISOString()
+                    }
+                ]
+            };
+            saveState();
+            renderAll();
+            if (notify) showToast("Datos de ejemplo cargados", "success");
+        }
+
+        // ==========================================
+        // CÁLCULOS FINANCIEROS Y RENDERIZADO
+        // ==========================================
+        function renderAll() {
+            renderFinancialSummary();
+            renderInventory();
+            renderHistory();
+            document.getElementById('demo-banner').classList.toggle('hidden', !appState.isDemo);
+            lucide.createIcons();
+        }
+
+        function renderFinancialSummary() {
+            // 1. Inversión Total: Suma de todas las compras/reabastecimientos registrados
+            // Si hay productos sin transacción inicial (por edición), aseguramos coherencia con transacciones
+            const totalInvestment = appState.transactions
+                .filter(t => t.type === 'restock')
+                .reduce((sum, t) => sum + t.totalAmount, 0);
+
+            // 2. Ventas Totales y Fiados
+            const salesTx = appState.transactions.filter(t => t.type === 'sale');
+            const totalSales = salesTx.reduce((sum, t) => sum + t.totalAmount, 0);
+            const totalFiados = salesTx
+                .filter(t => t.status === 'fiado')
+                .reduce((sum, t) => sum + t.totalAmount, 0);
+
+            // 3. Ganancia Neta Total (Ventas menos costo de los productos vendidos)
+            const totalProfit = salesTx.reduce((sum, t) => sum + t.profit, 0);
+
+            // 4. Valor del Inventario Actual (Stock * Costo unitario)
+            const currentStockValue = appState.products.reduce((sum, p) => sum + (p.stock * p.cost), 0);
+            const totalUnits = appState.products.reduce((sum, p) => sum + p.stock, 0);
+
+            // Actualizar DOM
+            document.getElementById('stat-profit').textContent = formatCOP(totalProfit);
+            document.getElementById('stat-sales').textContent = formatCOP(totalSales);
+            document.getElementById('stat-fiados').textContent = `Por cobrar (fiado): ${formatCOP(totalFiados)}`;
+            document.getElementById('stat-investment').textContent = formatCOP(totalInvestment);
+            document.getElementById('stat-stock-value').textContent = formatCOP(currentStockValue);
+            document.getElementById('stat-stock-units').textContent = `${totalUnits} unidades en vitrina`;
+
+            // Actualizar Barra Visual de Rendimiento
+            const costRecovered = Math.max(0, totalSales - totalProfit);
+            const denominator = Math.max(totalInvestment, totalSales, 1);
+            
+            const costPct = Math.min(100, (costRecovered / denominator) * 100);
+            const profitPct = Math.min(100 - costPct, (totalProfit / denominator) * 100);
+            const recoveryRatio = totalInvestment > 0 ? Math.round((totalSales / totalInvestment) * 100) : 0;
+
+            document.getElementById('bar-cost-recovered').style.width = `${costPct}%`;
+            document.getElementById('bar-profit').style.width = `${profitPct}%`;
+            document.getElementById('legend-cost').textContent = formatCOP(costRecovered);
+            document.getElementById('legend-profit').textContent = formatCOP(totalProfit);
+            document.getElementById('legend-goal').textContent = formatCOP(totalInvestment);
+
+            const badge = document.getElementById('recovery-badge');
+            if (totalInvestment === 0) {
+                badge.textContent = "Sin inversión aún";
+                badge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600";
+            } else if (recoveryRatio >= 100) {
+                badge.textContent = `¡Inversión recuperada! (${recoveryRatio}%)`;
+                badge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700";
+            } else {
+                badge.textContent = `${recoveryRatio}% recuperado`;
+                badge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700";
+            }
+        }
+
+        function getCategoryEmoji(cat) {
+            const map = { 'Salado': '🥨', 'Dulce': '🍬', 'Bebida': '🥤', 'Otro': '📦' };
+            return map[cat] || '📦';
+        }
+
+        function renderInventory() {
+            const grid = document.getElementById('inventory-grid');
+            const emptyState = document.getElementById('empty-inventory');
+            const query = document.getElementById('search-input').value.toLowerCase().trim();
+
+            const filtered = appState.products.filter(p => {
+                const matchesCat = currentCategoryFilter === 'Todos' || p.category === currentCategoryFilter;
+                const matchesText = p.name.toLowerCase().includes(query);
+                return matchesCat && matchesText;
+            });
+
+            if (appState.products.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-8 text-slate-500 text-sm">No se encontraron productos con ese filtro.</div>`;
+                return;
+            }
+
+            grid.innerHTML = filtered.map(p => {
+                const margin = p.price - p.cost;
+                const isOut = p.stock === 0;
+                const isLow = p.stock > 0 && p.stock <= 3;
+
+                let stockBadge = `<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">${p.stock} disp.</span>`;
+                if (isOut) {
+                    stockBadge = `<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-100 text-rose-700 border border-rose-200 flex items-center gap-1">Agotado (0)</span>`;
+                } else if (isLow) {
+                    stockBadge = `<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1">⚠️ Quedan ${p.stock}</span>`;
+                }
+
+                return `
+                <div class="bg-white rounded-2xl border ${isOut ? 'border-rose-200 bg-rose-50/20' : isLow ? 'border-amber-200' : 'border-slate-200'} p-4 shadow-sm flex flex-col justify-between transition hover:shadow-md">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-2">
+                            <div>
+                                <span class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">
+                                    ${getCategoryEmoji(p.category)} ${p.category}
+                                </span>
+                                <h3 class="font-bold text-slate-900 text-base mt-1.5 leading-snug">${escapeHTML(p.name)}</h3>
+                            </div>
+                            ${stockBadge}
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100 my-3 text-center">
+                            <div>
+                                <p class="text-[10px] uppercase text-slate-400 font-semibold">Costo</p>
+                                <p class="text-xs font-bold text-slate-600">${formatCOP(p.cost)}</p>
+                            </div>
+                            <div class="border-x border-slate-200">
+                                <p class="text-[10px] uppercase text-slate-400 font-semibold">Venta</p>
+                                <p class="text-xs font-extrabold text-slate-900">${formatCOP(p.price)}</p>
+                            </div>
+                            <div>
+                                <p class="text-[10px] uppercase text-slate-400 font-semibold">Ganancia</p>
+                                <p class="text-xs font-bold text-emerald-600">+${formatCOP(margin)}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 pt-1">
+                        <button onclick="quickSellOne('${p.id}')" ${isOut ? 'disabled' : ''} 
+                            class="flex-1 ${isOut ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white shadow-xs'} font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 transition">
+                            <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                            ${isOut ? 'Sin Stock' : '+1 Venta Rápida'}
+                        </button>
+
+                        <button onclick="openRestockModal('${p.id}')" title="Reabastecer Stock" class="p-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl transition">
+                            <i data-lucide="package-plus" class="w-4 h-4"></i>
+                        </button>
+
+                        <button onclick="openEditProductModal('${p.id}')" title="Editar Producto" class="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            const empty = document.getElementById('empty-history');
+            document.getElementById('history-count').textContent = appState.transactions.length;
+
+            const filtered = appState.transactions.filter(t => {
+                if (currentHistoryFilter === 'all') return true;
+                if (currentHistoryFilter === 'fiado') return t.type === 'sale' && t.status === 'fiado';
+                return t.type === currentHistoryFilter;
+            });
+
+            if (filtered.length === 0) {
+                list.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            // Ordenar del más reciente al más antiguo
+            const sorted = [...filtered].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            list.innerHTML = sorted.map(t => {
+                const dateObj = new Date(t.date);
+                const dateStr = dateObj.toLocaleDateString('es-CO', { day: '2-digit', month: 'short' });
+                const timeStr = dateObj.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+
+                const isSale = t.type === 'sale';
+                const isFiado = isSale && t.status === 'fiado';
+
+                let iconHtml = `<div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0"><i data-lucide="arrow-up-right" class="w-4 h-4"></i></div>`;
+                let titleBadge = `<span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">Venta</span>`;
+                
+                if (isFiado) {
+                    iconHtml = `<div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><i data-lucide="clock" class="w-4 h-4"></i></div>`;
+                    titleBadge = `<span class="text-[11px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-md">Fiado ${t.customer ? '• ' + escapeHTML(t.customer) : ''}</span>`;
+                } else if (!isSale) {
+                    iconHtml = `<div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0"><i data-lucide="package-plus" class="w-4 h-4"></i></div>`;
+                    titleBadge = `<span class="text-[11px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">Compra Stock</span>`;
+                }
+
+                return `
+                <div class="p-3.5 sm:px-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        ${iconHtml}
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <p class="font-bold text-sm text-slate-900 truncate">${escapeHTML(t.productName)}</p>
+                                ${titleBadge}
+                            </div>
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                ${t.qty} ${t.qty === 1 ? 'unidad' : 'unidades'} • ${dateStr}, ${timeStr}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 shrink-0">
+                        <div class="text-right">
+                            <p class="font-extrabold text-sm ${isSale ? 'text-slate-900' : 'text-indigo-600'}">
+                                ${isSale ? '+' : '-'}${formatCOP(t.totalAmount)}
+                            </p>
+                            ${isSale 
+                                ? `<p class="text-[11px] font-semibold text-emerald-600">Ganancia: ${formatCOP(t.profit)}</p>` 
+                                : `<p class="text-[11px] text-slate-400">Inversión</p>`}
+                        </div>
+
+                        ${isFiado ? `
+                            <button onclick="markFiadoAsPaid('${t.id}')" title="Marcar como Pagado" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-lg transition">
+                                Cobrar
+                            </button>
+                        ` : ''}
+
+                        <button onclick="openConfirmModal('deleteTx', '${t.id}')" title="Eliminar y revertir stock" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // ACCIONES DE INVENTARIO Y PRODUCTOS
+        // ==========================================
+        function handleSaveProduct(e) {
+            e.preventDefault();
+            const id = document.getElementById('prod-id').value;
+            const name = document.getElementById('prod-name').value.trim();
+            const category = document.getElementById('prod-category').value;
+            const stock = parseInt(document.getElementById('prod-stock').value) || 0;
+            const cost = parseFloat(document.getElementById('prod-cost').value) || 0;
+            const price = parseFloat(document.getElementById('prod-price').value) || 0;
+
+            if (!name || cost <= 0 || price <= 0) {
+                showToast("Completa todos los campos correctamente", "error");
+                return;
+            }
+
+            if (id) {
+                // Editar existente
+                const prod = appState.products.find(p => p.id === id);
+                if (prod) {
+                    prod.name = name;
+                    prod.category = category;
+                    prod.cost = cost;
+                    prod.price = price;
+                    showToast("Producto actualizado", "success");
+                }
+            } else {
+                // Crear nuevo producto
+                const newId = 'p_' + Date.now();
+                appState.products.unshift({
+                    id: newId,
+                    name,
+                    category,
+                    stock,
+                    cost,
+                    price
+                });
+
+                // Registrar la compra inicial en el historial si stock > 0
+                if (stock > 0) {
+                    appState.transactions.push({
+                        id: 't_' + Date.now(),
+                        type: 'restock',
+                        productId: newId,
+                        productName: name,
+                        qty: stock,
+                        unitCost: cost,
+                        unitPrice: price,
+                        totalAmount: stock * cost,
+                        profit: 0,
+                        status: 'paid',
+                        customer: '',
+                        date: new Date().toISOString()
+                    });
+                }
+                showToast(`"${name}" agregado al inventario`, "success");
+            }
+
+            saveState();
+            renderAll();
+            closeModal('modal-product');
+        }
+
+        function openRestockModal(productId) {
+            const prod = appState.products.find(p => p.id === productId);
+            if (!prod) return;
+
+            document.getElementById('restock-prod-id').value = prod.id;
+            document.getElementById('restock-prod-name').textContent = `${getCategoryEmoji(prod.category)} ${prod.name} (Stock actual: ${prod.stock})`;
+            document.getElementById('restock-qty').value = '';
+            document.getElementById('restock-cost').value = prod.cost;
+            document.getElementById('restock-price').value = prod.price;
+            document.getElementById('restock-total-preview').textContent = '$0';
+
+            openModal('modal-restock');
+        }
+
+        function updateRestockTotal() {
+            const qty = parseInt(document.getElementById('restock-qty').value) || 0;
+            const cost = parseFloat(document.getElementById('restock-cost').value) || 0;
+            document.getElementById('restock-total-preview').textContent = formatCOP(qty * cost);
+        }
+
+        function handleRestock(e) {
+            e.preventDefault();
+            const id = document.getElementById('restock-prod-id').value;
+            const qty = parseInt(document.getElementById('restock-qty').value) || 0;
+            const cost = parseFloat(document.getElementById('restock-cost').value) || 0;
+            const price = parseFloat(document.getElementById('restock-price').value) || 0;
+
+            const prod = appState.products.find(p => p.id === id);
+            if (!prod || qty <= 0) return;
+
+            prod.stock += qty;
+            prod.cost = cost;
+            prod.price = price;
+
+            appState.transactions.push({
+                id: 't_' + Date.now(),
+                type: 'restock',
+                productId: prod.id,
+                productName: prod.name,
+                qty: qty,
+                unitCost: cost,
+                unitPrice: price,
+                totalAmount: qty * cost,
+                profit: 0,
+                status: 'paid',
+                customer: '',
+                date: new Date().toISOString()
+            });
+
+            saveState();
+            renderAll();
+            closeModal('modal-restock');
+            showToast(`+${qty} unidades agregadas a ${prod.name}`, "success");
+        }
+
+        // ==========================================
+        // REGISTRO DE VENTAS (RÁPIDA Y MODAL)
+        // ==========================================
+        function quickSellOne(productId) {
+            const prod = appState.products.find(p => p.id === productId);
+            if (!prod) return;
+
+            if (prod.stock <= 0) {
+                showToast("No hay unidades disponibles", "error");
+                return;
+            }
+
+            registerSale(prod, 1, 'paid', '');
+        }
+
+        function handleSaleSubmit(e) {
+            e.preventDefault();
+            const prodId = document.getElementById('sale-prod-select').value;
+            const qty = parseInt(document.getElementById('sale-qty').value) || 0;
+            const status = document.getElementById('sale-status').value;
+            const customer = document.getElementById('sale-customer').value.trim();
+
+            const prod = appState.products.find(p => p.id === prodId);
+            if (!prod) return;
+
+            if (qty <= 0) {
+                showToast("La cantidad debe ser mayor a 0", "error");
+                return;
+            }
+
+            if (qty > prod.stock) {
+                showToast(`Solo quedan ${prod.stock} unidades disponibles`, "error");
+                return;
+            }
+
+            registerSale(prod, qty, status, customer);
+            closeModal('modal-sale');
+        }
+
+        function registerSale(prod, qty, status, customer) {
+            prod.stock -= qty;
+            const totalAmount = qty * prod.price;
+            const profit = qty * (prod.price - prod.cost);
+
+            appState.transactions.push({
+                id: 't_' + Date.now() + Math.floor(Math.random() * 100),
+                type: 'sale',
+                productId: prod.id,
+                productName: prod.name,
+                qty: qty,
+                unitCost: prod.cost,
+                unitPrice: prod.price,
+                totalAmount: totalAmount,
+                profit: profit,
+                status: status,
+                customer: status === 'fiado' ? customer : '',
+                date: new Date().toISOString()
+            });
+
+            saveState();
+            renderAll();
+
+            const msg = status === 'fiado' 
+                ? `Fiado registrado: ${qty}x ${prod.name} (${formatCOP(totalAmount)})`
+                : `Venta: ${qty}x ${prod.name} (+${formatCOP(profit)} ganancia)`;
+            showToast(msg, "success");
+        }
+
+        function markFiadoAsPaid(txId) {
+            const tx = appState.transactions.find(t => t.id === txId);
+            if (tx) {
+                tx.status = 'paid';
+                saveState();
+                renderAll();
+                showToast(`¡Fiado cobrado! (${formatCOP(tx.totalAmount)})`, "success");
+            }
+        }
+
+        // ==========================================
+        // ELIMINAR Y REVERTIR MOVIMIENTOS
+        // ==========================================
+        function deleteTransaction(txId) {
+            const idx = appState.transactions.findIndex(t => t.id === txId);
+            if (idx === -1) return;
+
+            const tx = appState.transactions[idx];
+            const prod = appState.products.find(p => p.id === tx.productId);
+
+            // Revertir stock si el producto aún existe
+            if (prod) {
+                if (tx.type === 'sale') {
+                    prod.stock += tx.qty;
+                } else if (tx.type === 'restock') {
+                    prod.stock = Math.max(0, prod.stock - tx.qty);
+                }
+            }
+
+            appState.transactions.splice(idx, 1);
+            saveState();
+            renderAll();
+            showToast("Movimiento eliminado y stock ajustado", "info");
+        }
+
+        function clearAllData() {
+            appState = {
+                products: [],
+                transactions: [],
+                isDemo: false
+            };
+            saveState();
+            renderAll();
+            showToast("Todos los datos han sido borrados", "info");
+        }
+
+        // ==========================================
+        // MODALES Y CONTROLES DE UI
+        // ==========================================
+        function openModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (!modal) return;
+
+            if (modalId === 'modal-product') {
+                document.getElementById('modal-product-title').textContent = 'Agregar Nuevo Mecato';
+                document.getElementById('form-product').reset();
+                document.getElementById('prod-id').value = '';
+                document.getElementById('prod-stock-wrapper').classList.remove('hidden');
+                document.getElementById('prod-stock').required = true;
+                document.getElementById('margin-preview').textContent = '$0 (0%)';
+            }
+
+            if (modalId === 'modal-sale') {
+                const select = document.getElementById('sale-prod-select');
+                const available = appState.products.filter(p => p.stock > 0);
+                
+                if (available.length === 0) {
+                    showToast("No hay productos con stock para vender", "error");
+                    return;
+                }
+
+                select.innerHTML = available.map(p => 
+                    `<option value="${p.id}">${p.name} — ${formatCOP(p.price)} (${p.stock} disp.)</option>`
+                ).join('');
+                
+                document.getElementById('sale-qty').value = 1;
+                document.getElementById('sale-status').value = 'paid';
+                document.getElementById('sale-customer').value = '';
+                document.getElementById('fiado-name-wrapper').classList.add('hidden');
+                updateSalePreview();
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function openEditProductModal(productId) {
+            const prod = appState.products.find(p => p.id === productId);
+            if (!prod) return;
+
+            document.getElementById('modal-product-title').textContent = 'Editar Producto';
+            document.getElementById('prod-id').value = prod.id;
+            document.getElementById('prod-name').value = prod.name;
+            document.getElementById('prod-category').value = prod.category;
+            document.getElementById('prod-cost').value = prod.cost;
+            document.getElementById('prod-price').value = prod.price;
+
+            // Al editar no cambiamos stock aquí (para eso está Reabastecer)
+            document.getElementById('prod-stock-wrapper').classList.add('hidden');
+            document.getElementById('prod-stock').required = false;
+            updateMarginPreview();
+
+            const modal = document.getElementById('modal-product');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function openConfirmModal(action, payload = null) {
+            const title = document.getElementById('confirm-title');
+            const desc = document.getElementById('confirm-desc');
+            const btn = document.getElementById('confirm-action-btn');
+
+            if (action === 'clearAll') {
+                title.textContent = "¿Borrar todos los datos?";
+                desc.textContent = "Se eliminarán todos los productos, ventas e inversiones registradas para empezar de cero.";
+                btn.onclick = () => {
+                    clearAllData();
+                    closeModal('modal-confirm');
+                };
+            } else if (action === 'deleteTx') {
+                title.textContent = "¿Eliminar este movimiento?";
+                desc.textContent = "Se borrará del historial y se devolverá la cantidad al inventario automáticamente.";
+                btn.onclick = () => {
+                    deleteTransaction(payload);
+                    closeModal('modal-confirm');
+                };
+            }
+
+            const modal = document.getElementById('modal-confirm');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function updateMarginPreview() {
+            const cost = parseFloat(document.getElementById('prod-cost').value) || 0;
+            const price = parseFloat(document.getElementById('prod-price').value) || 0;
+            const margin = price - cost;
+            const pct = cost > 0 ? Math.round((margin / cost) * 100) : 0;
+
+            const el = document.getElementById('margin-preview');
+            el.textContent = `${formatCOP(margin)} (${pct}%)`;
+            el.className = margin >= 0 ? 'font-bold text-emerald-600' : 'font-bold text-rose-600';
+        }
+
+        function updateSalePreview() {
+            const prodId = document.getElementById('sale-prod-select').value;
+            const qty = parseInt(document.getElementById('sale-qty').value) || 0;
+            const prod = appState.products.find(p => p.id === prodId);
+
+            if (!prod) return;
+            const total = qty * prod.price;
+            const profit = qty * (prod.price - prod.cost);
+
+            document.getElementById('sale-total-preview').textContent = formatCOP(total);
+            document.getElementById('sale-profit-preview').textContent = `+${formatCOP(profit)}`;
+        }
+
+        function toggleFiadoName() {
+            const status = document.getElementById('sale-status').value;
+            document.getElementById('fiado-name-wrapper').classList.toggle('hidden', status !== 'fiado');
+        }
+
+        // Pestañas y Filtros
+        function switchTab(tabName) {
+            ['inventory', 'history', 'backup'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`tab-${t}`);
+                btn.classList.remove('border-emerald-600', 'text-emerald-700', 'font-bold');
+                btn.classList.add('border-transparent', 'text-slate-500', 'font-semibold');
+            });
+
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            activeBtn.classList.remove('border-transparent', 'text-slate-500', 'font-semibold');
+            activeBtn.classList.add('border-emerald-600', 'text-emerald-700', 'font-bold');
+        }
+
+        function setCategoryFilter(cat) {
+            currentCategoryFilter = cat;
+            document.querySelectorAll('.cat-pill').forEach(btn => {
+                if (btn.dataset.cat === cat) {
+                    btn.className = "cat-pill bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition";
+                } else {
+                    btn.className = "cat-pill bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition";
+                }
+            });
+            renderInventory();
+        }
+
+        function setHistoryFilter(filter) {
+            currentHistoryFilter = filter;
+            ['all', 'sale', 'fiado', 'restock'].forEach(f => {
+                const btn = document.getElementById(`hfilter-${f}`);
+                if (f === filter) {
+                    btn.className = "hfilter-btn bg-slate-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg";
+                } else {
+                    btn.className = "hfilter-btn bg-slate-100 text-slate-600 text-xs font-semibold px-3 py-1.5 rounded-lg";
+                }
+            });
+            renderHistory();
+        }
+
+        // ==========================================
+        // EXPORTACIÓN Y RESPALDO
+        // ==========================================
+        function exportCSV() {
+            if (appState.transactions.length === 0) {
+                showToast("No hay movimientos para exportar", "error");
+                return;
+            }
+
+            const headers = ["Fecha", "Hora", "Tipo", "Estado", "Cliente", "Producto", "Cantidad", "Costo Unitario", "Precio Venta", "Monto Total", "Ganancia Neta"];
+            const rows = appState.transactions.map(t => {
+                const d = new Date(t.date);
+                const tipo = t.type === 'sale' ? 'Venta' : 'Compra Inventario';
+                const estado = t.status === 'fiado' ? 'Fiado' : 'Pagado';
+                return [
+                    d.toLocaleDateString('es-CO'),
+                    d.toLocaleTimeString('es-CO'),
+                    tipo,
+                    estado,
+                    `"${(t.customer || '').replace(/"/g, '""')}"`,
+                    `"${t.productName.replace(/"/g, '""')}"`,
+                    t.qty,
+                    t.unitCost,
+                    t.unitPrice,
+                    t.totalAmount,
+                    t.profit
+                ].join(',');
+            });
+
+            const csvContent = "\uFEFF" + [headers.join(','), ...rows].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            downloadBlob(blob, `reporte-mecato-${new Date().toISOString().slice(0, 10)}.csv`);
+            showToast("Archivo Excel (.csv) descargado", "success");
+        }
+
+        function exportJSON() {
+            const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+            downloadBlob(blob, `respaldo-mecato-${new Date().toISOString().slice(0, 10)}.json`);
+            showToast("Copia de seguridad descargada", "success");
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (Array.isArray(parsed.products) && Array.isArray(parsed.transactions)) {
+                        appState = parsed;
+                        saveState();
+                        renderAll();
+                        showToast("Respaldo restaurado correctamente", "success");
+                    } else {
+                        showToast("El archivo no tiene el formato válido", "error");
+                    }
+                } catch (err) {
+                    showToast("Error al leer el archivo de respaldo", "error");
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function downloadBlob(blob, filename) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // Utilidades
+        function escapeHTML(str) {
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                success: 'bg-slate-900 text-white border-emerald-500',
+                error: 'bg-rose-600 text-white border-rose-800',
+                info: 'bg-slate-800 text-white border-slate-600'
+            };
+
+            toast.className = `${colors[type] || colors.info} border-l-4 px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 fade-in`;
+            toast.textContent = message;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
